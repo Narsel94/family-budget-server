@@ -1,0 +1,75 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model User {
+  id           Int           @id @default(autoincrement())
+  telegramId   BigInt        @unique
+  name         String
+  familyMember FamilyMember?
+  transactions Transaction[]
+  createdAt    DateTime      @default(now())
+}
+
+model Family {
+  id           Int            @id @default(autoincrement())
+  name         String
+  inviteCode   String         @unique
+  members      FamilyMember[]
+  categories   Category[]
+  budgets      Budget[]
+  transactions Transaction[]
+  createdAt    DateTime       @default(now())
+}
+
+model FamilyMember {
+  id       Int    @id @default(autoincrement())
+  role     String
+  user     User   @relation(fields: [userId], references: [id])
+  userId   Int    @unique
+  family   Family @relation(fields: [familyId], references: [id])
+  familyId Int
+}
+
+model Category {
+  id           Int           @id @default(autoincrement())
+  name         String
+  icon         String
+  color        String
+  isDefault    Boolean       @default(false)
+  family       Family        @relation(fields: [familyId], references: [id])
+  familyId     Int
+  transactions Transaction[]
+  budgets      Budget[]
+}
+
+model Transaction {
+  id        Int      @id @default(autoincrement())
+  amount    Decimal
+  type      String
+  comment   String?
+  date      DateTime @default(now())
+  isPrivate Boolean  @default(false)
+  category   Category @relation(fields: [categoryId], references: [id])
+  categoryId Int
+  user       User     @relation(fields: [userId], references: [id])
+  userId     Int
+  family     Family   @relation(fields: [familyId], references: [id])
+  familyId   Int
+}
+
+model Budget {
+  id         Int      @id @default(autoincrement())
+  amount     Decimal
+  month      String
+  category   Category @relation(fields: [categoryId], references: [id])
+  categoryId Int
+  family     Family   @relation(fields: [familyId], references: [id])
+  familyId   Int
+
+  @@unique([categoryId, month])
+}

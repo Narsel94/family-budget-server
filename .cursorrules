@@ -1,0 +1,76 @@
+# Family Budget Server — Cursor Rules
+
+## Проект
+NestJS бэкенд для Telegram Mini App учёта семейного бюджета.
+
+## Стек
+- NestJS 11 + TypeScript
+- Prisma 7 + PostgreSQL (адаптер @prisma/adapter-pg — обязателен в Prisma 7)
+- JWT авторизация через Telegram initData
+- class-validator + class-transformer — валидация DTO
+- @nestjs/swagger — документация API
+
+## Структура src/
+```
+src/
+  auth/           — POST /auth/telegram → JWT
+  family/         — CRUD семьи, invite-коды
+  categories/     — категории (дефолтные + кастомные)
+  transactions/   — транзакции + summary + isPrivate
+  budgets/        — бюджеты по категориям на месяц
+  prisma/         — PrismaService (@Global)
+  common/
+    guards/       — JwtAuthGuard
+    decorators/   — @CurrentUser()
+```
+
+## Схема БД
+User, Family, FamilyMember, Category, Transaction (isPrivate), Budget
+
+## Соглашения
+
+### Модули
+- Каждый модуль: `module.ts`, `controller.ts`, `service.ts`, `dto/`, `entities/`
+- `PrismaModule` глобальный — не импортировать повторно
+- `ConfigModule` глобальный — `ConfigService` доступен везде
+
+### Контроллеры
+- Все роуты защищены `@UseGuards(JwtAuthGuard)` + `@ApiBearerAuth('JWT')`
+- Текущий пользователь через `@CurrentUser() user: User`
+- Импорт User из Prisma: `import type { User } from '@prisma/client'`
+- Swagger: `@ApiTags`, `@ApiOperation`, `@ApiResponse` на каждом эндпоинте
+
+### Сервисы
+- Проверять принадлежность к семье перед каждой операцией
+- Приватные транзакции: фильтр `OR: [{ isPrivate: false }, { userId }]`
+- Использовать `Prisma.ModelWhereInput` для типизации where-условий
+
+### DTO
+- `@ApiProperty` / `@ApiPropertyOptional` на каждом поле
+- `PartialType` для Update DTO
+- Числа из query-params оборачивать в `@Transform(({ value }) => Number(value))`
+
+### Prisma 7 особенности
+- `url` в `datasource` schema.prisma НЕ поддерживается — только в `prisma.config.ts`
+- PrismaClient создаётся с адаптером: `new PrismaClient({ adapter: new PrismaPg({...}) })`
+- После изменения схемы: `npm run prisma:migrate -- --name <name>` + `npm run prisma:generate`
+- Импорт из `@prisma/client` — IDE может показывать ошибку, но `tsc` компилирует корректно
+
+### Скрипты
+```
+npm run start:dev       — разработка
+npm run prisma:migrate  — создать и применить миграцию
+npm run prisma:generate — регенерировать клиент
+npm run prisma:studio   — визуальный редактор БД
+```
+
+### .env переменные
+```
+DATABASE_URL=postgresql://postgres:PASSWORD@localhost:5432/budget
+BOT_TOKEN=токен_от_BotFather
+JWT_SECRET=случайная_строка_64_байта
+```
+
+## Swagger
+- UI: http://localhost:3000/api
+- JSON схема (для генерации типов на фронте): http://localhost:3000/api/json
